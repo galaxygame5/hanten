@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>音速飯店 オンライン</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;900&display=swap');
+
+    :root {
+      --china-red: #b91c1c;
+      --china-dark: #7f1d1d;
+      --china-gold: #f59e0b;
+      --china-cream: #fffbeb;
+    }
+
+    body {
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      background-color: #991b1b;
+      background-image:
+        radial-gradient(circle at 50% 30%, rgba(254, 243, 199, 0.22) 0%, transparent 65%),
+        repeating-linear-gradient(45deg, rgba(127, 29, 29, 0.35) 0px, rgba(127, 29, 29, 0.35) 12px, transparent 12px, transparent 24px);
+      color: #1f2937;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .font-title {
+      font-family: 'Dela Gothic One', cursive, sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    /* 中華トレイ（ラーメン皿）デザイン */
+    .ramen-tray {
+      background: radial-gradient(circle, #ffffff 62%, #fef3c7 88%, #fde68a 100%);
+      border: 10px solid #dc2626;
+      box-shadow:
+        0 0 0 5px #f59e0b,
+        0 14px 28px rgba(0, 0, 0, 0.45),
+        inset 0 0 18px rgba(185, 28, 28, 0.25);
+      position: relative;
+    }
+    .ramen-tray::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 9999px;
+      border: 3px dashed #dc2626;
+      pointer-events: none;
+    }
+
+    /* 丸型カードデザイン */
+    .round-card {
+      border-radius: 9999px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 35% 30%, #ffffff 70%, #f3f4f6 100%);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28), 0 8px 14px rgba(0, 0, 0, 0.25);
+      transition: transform 0.08s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.08s ease;
+      position: relative;
+    }
+    .round-card:active:not(:disabled) {
+      transform: translateY(4px) scale(0.95);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+    }
+    .round-card-playable {
+      box-shadow: 0 0 0 4px #fbbf24, 0 6px 0 #b45309, 0 10px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 漫画の叫び吹き出しアニメーション */
+    @keyframes comicShoutPop {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.35) rotate(-12deg);
+      }
+      22% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.18) rotate(3deg);
+      }
+      45% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.0) rotate(-1deg);
+      }
+      85% {
+        opacity: 1;
+        transform: translate(-50%, -54%) scale(1.03) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -68%) scale(0.92) rotate(2deg);
+      }
+    }
+
+    .comic-bubble-anim {
+      animation: comicShoutPop 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      pointer-events: none;
+    }
+
+    /* ギザギザ漫画吹き出しSVG背景 */
+    .comic-burst {
+      filter: drop-shadow(0 6px 0 #111827) drop-shadow(0 10px 16px rgba(0,0,0,0.45));
+    }
+
+    /* メニュー完成バナー演出 */
+    @keyframes dishCompleteZoom {
+      0% { transform: scale(0.5); opacity: 0; }
+      25% { transform: scale(1.12); opacity: 1; }
+      80% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .dish-complete-anim {
+      animation: dishCompleteZoom 1.15s ease-out forwards;
+    }
+
+    /* 画面シェイク（誤出しペナルティ時） */
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .shake-anim {
+      animation: shakeError 0.32s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="bg-red-950/95 border-b-4 border-amber-400 text-amber-50 px-3 py-2 flex items-center justify-between shadow-lg sticky top-0 z-40">
+    <div class="flex items-center gap-2">
+      <span class="w-9 h-9 rounded-full bg-amber-400 text-red-950 font-title flex items-center justify-center text-lg shadow">中華</span>
+      <div>
+        <h1 class="font-title text-lg sm:text-xl text-amber-300 leading-none">音速飯店</h1>
+        <p id="header-room-label" class="text-[11px] text-amber-200/80 font-bold">オンライン厨房</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btn-copy-room" onclick="copyRoomPass()" class="hidden bg-amber-500 hover:bg-amber-400 text-red-950 font-black text-xs sm:text-sm px-2.5 py-1.5 rounded-lg shadow active:translate-y-0.5 transition flex items-center gap-1">
+        <i class="fa-solid fa-copy"></i>
+        <span id="room-pass-display">合言葉</span>
+      </button>
+
+      <button onclick="toggleMenuModal(true)" class="bg-red-800 hover:bg-red-700 border border-amber-400/60 text-amber-100 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-lg shadow active:translate-y-0.5 transition flex items-center gap-1">
+        <i class="fa-solid fa-utensils text-amber-300"></i>
+        <span>お品書き</span>
+      </button>
+
+      <button onclick="toggleRuleModal(true)" class="bg-red-800 hover:bg-red-700 border border-amber-400/60 text-amber-100 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-lg shadow active:translate-y-0.5 transition flex items-center gap-1">
+        <i class="fa-solid fa-book-open text-amber-300"></i>
+        <span class="hidden sm:inline">公式ルール</span>
+      </button>
+
+      <button id="btn-mute" onclick="toggleMute()" class="bg-red-900 hover:bg-red-800 border border-amber-400/50 text-amber-200 w-9 h-9 rounded-lg flex items-center justify-center shadow active:translate-y-0.5 transition" title="効果音オン/オフ">
+        <i id="mute-icon" class="fa-solid fa-volume-high"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- メインコンテナ -->
+  <main id="app-root" class="flex-1 flex flex-col max-w-4xl w-full mx-auto p-3 sm:p-4 relative">
+    <!-- 描画ターゲット -->
+  </main>
+
+  <!-- 漫画吹き出しオーバーレイ（リアルタイム叫び演出） -->
+  <div id="shout-overlay" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+  <!-- お品書きモーダル -->
+  <div id="menu-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-3" onclick="if(event.target===this) toggleMenuModal(false)">
+    <div class="bg-amber-50 border-4 border-red-700 rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-red-700 text-amber-200 px-4 py-3 flex items-center justify-between">
+        <h2 class="font-title text-xl flex items-center gap-2"><i class="fa-solid fa-scroll"></i> 音速飯店 お品書き（全12種）</h2>
+        <button onclick="toggleMenuModal(false)" class="text-white hover:text-amber-300 text-2xl leading-none">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4 text-sm">
+        <div>
+          <h3 class="font-black text-red-800 border-b-2 border-red-300 pb-1 mb-2">【2枚で完成】スピードメニュー（4種）</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="modal-menu-2"></div>
+        </div>
+        <div>
+          <h3 class="font-black text-red-800 border-b-2 border-red-300 pb-1 mb-2">【3枚で完成】本格中華メニュー（8種）</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="modal-menu-3"></div>
+        </div>
+        <div class="bg-purple-100 border-2 border-purple-400 rounded-xl p-3">
+          <p class="font-black text-purple-900">【特殊カード】とりけし（全3枚）</p>
+          <p class="text-xs text-purple-800 font-bold mt-1">料理を作っている途中にだけ出せます。作りかけの料理をキャンセルしてリセットし、次は誰でも新しい料理の1文字目から出せます。（料理完成直後の場が空の状態では出せません）</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 公式ルール確認モーダル -->
+  <div id="rule-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-3" onclick="if(event.target===this) toggleRuleModal(false)">
+    <div class="bg-amber-50 border-4 border-red-700 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-red-700 text-amber-200 px-4 py-3 flex items-center justify-between">
+        <h2 class="font-title text-xl flex items-center gap-2"><i class="fa-solid fa-book"></i> 公式ルール・遊び方</h2>
+        <button onclick="toggleRuleModal(false)" class="text-white hover:text-amber-300 text-2xl leading-none">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-sm text-gray-800 leading-relaxed">
+        <div class="bg-white p-3 rounded-xl border border-amber-300">
+          <h3 class="font-black text-red-700 text-base mb-1">1. ゲームの目的と進行（手番なし！）</h3>
+          <p>全員で「ちゅうもーん！」の合図とともに手札を開き、順番に関係なく<strong>早い者勝ち</strong>で中央の中華トレイにカードを1枚ずつ重ねます。全12種類の中華料理名になる順番でつなげ、手札をすべて出し切った人から「あがり（勝ち抜け）」です。</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-amber-300">
+          <h3 class="font-black text-red-700 text-base mb-1">2. カードの内訳（全60枚）</h3>
+          <p class="text-xs font-bold text-gray-700">メン(12) / タン(9) / ラー(8) / チャー(5) / シュー(5) / ハン(5) / マイ(3) / エビ(2) / テン(2) / シン(2) / サン(2) / ミソ(1) / シオ(1) / とりけし(3)</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-amber-300">
+          <h3 class="font-black text-red-700 text-base mb-1">3. 誤出し（お手つき）ペナルティ</h3>
+          <p>お品書きにつながらないカードや、場の空いた状態での「とりけし」を出すと誤出しとなり、カードは手札に戻り約1.2秒間操作ロック（硬直）が発生します。</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-amber-300">
+          <h3 class="font-black text-red-700 text-base mb-1">4. 勝ち抜けとサバイバル優勝</h3>
+          <p>1試合で最後まで残った1人（または誰も出せなくなり手詰まりになった時点で手札が残っていた全員）が<strong>脱落</strong>となります。勝ち抜けたメンバーだけで全60枚を再配布して次の試合を行い、最後の1人まで生き残ったプレイヤーが優勝です！</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 実物準拠データ定義（全60枚カード配列・全12種類お品書き・省略なし）
+    // =========================================================================
+    const MASTER_CARD_DECK = [
+      // メン (12枚)
+      { id: 'c01', text: 'メン', cat: 'noodle' }, { id: 'c02', text: 'メン', cat: 'noodle' },
+      { id: 'c03', text: 'メン', cat: 'noodle' }, { id: 'c04', text: 'メン', cat: 'noodle' },
+      { id: 'c05', text: 'メン', cat: 'noodle' }, { id: 'c06', text: 'メン', cat: 'noodle' },
+      { id: 'c07', text: 'メン', cat: 'noodle' }, { id: 'c08', text: 'メン', cat: 'noodle' },
+      { id: 'c09', text: 'メン', cat: 'noodle' }, { id: 'c10', text: 'メン', cat: 'noodle' },
+      { id: 'c11', text: 'メン', cat: 'noodle' }, { id: 'c12', text: 'メン', cat: 'noodle' },
+      // タン (9枚)
+      { id: 'c13', text: 'タン', cat: 'soup' }, { id: 'c14', text: 'タン', cat: 'soup' },
+      { id: 'c15', text: 'タン', cat: 'soup' }, { id: 'c16', text: 'タン', cat: 'soup' },
+      { id: 'c17', text: 'タン', cat: 'soup' }, { id: 'c18', text: 'タン', cat: 'soup' },
+      { id: 'c19', text: 'タン', cat: 'soup' }, { id: 'c20', text: 'タン', cat: 'soup' },
+      { id: 'c21', text: 'タン', cat: 'soup' },
+      // ラー (8枚)
+      { id: 'c22', text: 'ラー', cat: 'noodle' }, { id: 'c23', text: 'ラー', cat: 'noodle' },
+      { id: 'c24', text: 'ラー', cat: 'noodle' }, { id: 'c25', text: 'ラー', cat: 'noodle' },
+      { id: 'c26', text: 'ラー', cat: 'noodle' }, { id: 'c27', text: 'ラー', cat: 'noodle' },
+      { id: 'c28', text: 'ラー', cat: 'noodle' }, { id: 'c29', text: 'ラー', cat: 'noodle' },
+      // チャー (5枚)
+      { id: 'c30', text: 'チャー', cat: 'meat' }, { id: 'c31', text: 'チャー', cat: 'meat' },
+      { id: 'c32', text: 'チャー', cat: 'meat' }, { id: 'c33', text: 'チャー', cat: 'meat' },
+      { id: 'c34', text: 'チャー', cat: 'meat' },
+      // シュー (5枚)
+      { id: 'c35', text: 'シュー', cat: 'dimsum' }, { id: 'c36', text: 'シュー', cat: 'dimsum' },
+      { id: 'c37', text: 'シュー', cat: 'dimsum' }, { id: 'c38', text: 'シュー', cat: 'dimsum' },
+      { id: 'c39', text: 'シュー', cat: 'dimsum' },
+      // ハン (5枚)
+      { id: 'c40', text: 'ハン', cat: 'rice' }, { id: 'c41', text: 'ハン', cat: 'rice' },
+      { id: 'c42', text: 'ハン', cat: 'rice' }, { id: 'c43', text: 'ハン', cat: 'rice' },
+      { id: 'c44', text: 'ハン', cat: 'rice' },
+      // マイ (3枚)
+      { id: 'c45', text: 'マイ', cat: 'dimsum' }, { id: 'c46', text: 'マイ', cat: 'dimsum' },
+      { id: 'c47', text: 'マイ', cat: 'dimsum' },
+      // エビ (2枚)
+      { id: 'c48', text: 'エビ', cat: 'seafood' }, { id: 'c49', text: 'エビ', cat: 'seafood' },
+      // テン (2枚)
+      { id: 'c50', text: 'テン', cat: 'rice' }, { id: 'c51', text: 'テン', cat: 'rice' },
+      // シン (2枚)
+      { id: 'c52', text: 'シン', cat: 'rice' }, { id: 'c53', text: 'シン', cat: 'rice' },
+      // サン (2枚)
+      { id: 'c54', text: 'サン', cat: 'soup' }, { id: 'c55', text: 'サン', cat: 'soup' },
+      // ミソ (1枚)
+      { id: 'c56', text: 'ミソ', cat: 'flavor' },
+      // シオ (1枚)
+      { id: 'c57', text: 'シオ', cat: 'flavor' },
+      // とりけし (3枚)
+      { id: 'c58', text: 'とりけし', cat: 'cancel' }, { id: 'c59', text: 'とりけし', cat: 'cancel' },
+      { id: 'c60', text: 'とりけし', cat: 'cancel' }
+    ];
+
+    const OFFICIAL_RECIPES = [
+      { name: 'ラーメン', seq: ['ラー', 'メン'] },
+      { name: 'タンメン', seq: ['タン', 'メン'] },
+      { name: 'チャーハン', seq: ['チャー', 'ハン'] },
+      { name: 'シューマイ', seq: ['シュー', 'マイ'] },
+      { name: 'チャーシューメン', seq: ['チャー', 'シュー', 'メン'] },
+      { name: 'タンタンメン', seq: ['タン', 'タン', 'メン'] },
+      { name: 'エビチャーハン', seq: ['エビ', 'チャー', 'ハン'] },
+      { name: 'エビシューマイ', seq: ['エビ', 'シュー', 'マイ'] },
+      { name: 'ミソラーメン', seq: ['ミソ', 'ラー', 'メン'] },
+      { name: 'シオラーメン', seq: ['シオ', 'ラー', 'メン'] },
+      { name: 'テンシンハン', seq: ['テン', 'シン', 'ハン'] },
+      { name: 'サンラータン', seq: ['サン', 'ラー', 'タン'] }
+    ];
+
+    const SEAT_COLORS = [
+      { name: '紅蓮', bg: 'bg-red-600', text: 'text-white', border: 'border-red-800', bubble: '#dc2626' },
+      { name: '黄金', bg: 'bg-amber-500', text: 'text-red-950', border: 'border-amber-700', bubble: '#f59e0b' },
+      { name: '翡翠', bg: 'bg-emerald-600', text: 'text-white', border: 'border-emerald-800', bubble: '#059669' },
+      { name: '瑠璃', bg: 'bg-blue-600', text: 'text-white', border: 'border-blue-800', bubble: '#2563eb' },
+      { name: '藤紫', bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-800', bubble: '#7c3aed' },
+      { name: '桃華', bg: 'bg-pink-600', text: 'text-white', border: 'border-pink-800', bubble: '#db2777' }
+    ];
+
+    // =========================================================================
+    // 2. Web Audio API 効果音エンジン
+    // =========================================================================
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (isMuted) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'tap') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      } else if (type === 'slam') {
+        // カード叩きつけ＋中華風スナップ音
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.09);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      } else if (type === 'complete') {
+        // 料理完成チャイム（中華ドラ風和音）
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(freq, now + idx * 0.045);
+          g.gain.setValueAtTime(0.24, now + idx * 0.045);
+          g.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.045 + 0.28);
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.start(now + idx * 0.045);
+          o.stop(now + idx * 0.045 + 0.28);
+        });
+      } else if (type === 'cancel') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.linearRampToValueAtTime(210, now + 0.16);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === 'error') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.24);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'start') {
+        // ちゅうもーん！開始ゴング
+        [392.0, 523.25, 659.25, 783.99].forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, now + i * 0.06);
+          g.gain.setValueAtTime(0.28, now + i * 0.06);
+          g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.06 + 0.35);
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.start(now + i * 0.06);
+          o.stop(now + i * 0.06 + 0.35);
+        });
+      } else if (type === 'win') {
+        // 優勝ファンファーレ
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(freq, now + i * 0.11);
+          g.gain.setValueAtTime(0.3, now + i * 0.11);
+          g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.11 + 0.4);
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.start(now + i * 0.11);
+          o.stop(now + i * 0.11 + 0.4);
+        });
+      }
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const icon = document.getElementById('mute-icon');
+      icon.className = isMuted ? 'fa-solid fa-volume-xmark text-red-400' : 'fa-solid fa-volume-high';
+    }
+
+    // =========================================================================
+    // 3. ゲームロジック判定ヘルパー（完全公式準拠）
+    // =========================================================================
+    function normalizeText(str) {
+      return (str || '').trim().replace(/[Ａ-Ｚａ-ｚ０-９]/g, s =>
+        String.fromCharCode(s.charCodeAt(0) - 0xFEE0)
+      );
+    }
+
+    // 現在の場の未完成シーケンス currentSeq に対して cardText を出せるか判定
+    function evaluateMove(currentSeq, cardText) {
+      if (cardText === 'とりけし') {
+        // 料理を作っている途中（currentSeq.length > 0）のみ出せる
+        if (currentSeq.length === 0) {
+          return { valid: false, reason: '料理の途中でのみ「とりけし」を出せます！' };
+        }
+        return { valid: true, action: 'CANCEL', completedDish: null, nextSeq: [] };
+      }
+
+      const candidate = [...currentSeq, cardText];
+      // 完全一致する料理があるかチェック
+      const exactMatch = OFFICIAL_RECIPES.find(r =>
+        r.seq.length === candidate.length && r.seq.every((v, idx) => v === candidate[idx])
+      );
+
+      // さらに長く続く料理の途中経過になるかチェック（例：タン→タン）
+      const prefixMatch = OFFICIAL_RECIPES.some(r =>
+        r.seq.length > candidate.length && candidate.every((v, idx) => v === r.seq[idx])
+      );
+
+      if (exactMatch && !prefixMatch) {
+        // 料理完成＆ここで確定（リセット）
+        return { valid: true, action: 'COMPLETE', completedDish: exactMatch.name, nextSeq: [] };
+      }
+      if (exactMatch && prefixMatch) {
+        // 「タン→メン」のように完成するケース（公式ルール：2枚で完成した瞬間にその料理が完成して区切られる）
+        return { valid: true, action: 'COMPLETE', completedDish: exactMatch.name, nextSeq: [] };
+      }
+      if (prefixMatch) {
+        // 料理の途中経過として有効
+        return { valid: true, action: 'CONTINUE', completedDish: null, nextSeq: candidate };
+      }
+
+      return { valid: false, reason: `「${candidate.join('・')}」はお品書きにありません！` };
+    }
+
+    // プレイヤーの手札に1枚でも出せるカードがあるか判定
+    function hasAnyValidMove(currentSeq, hand) {
+      return hand.some(c => evaluateMove(currentSeq, c.text).valid);
+    }
+
+    // =========================================================================
+    // 4. PeerJS P2P通信＆ホスト権威型ステート管理
+    // =========================================================================
+    const ROOM_PREFIX = 'onsoku-hanten-v1-room-';
+    let peer = null;
+    let isHost = false;
+    let myPeerId = '';
+    let myName = '';
+    let roomPass = '';
+    let hostConn = null;          // クライアント用：ホストへの接続
+    let clientConns = {};         // ホスト用：peerId -> DataConnection
+
+    // ローカルUI状態
+    let penaltyUntil = 0;         // 誤出しロック解除時刻
+    let lastEventProcessedId = 0; // 吹き出し演出の重複再生防止
+    let isSubmitting = false;     // 二重送信防止フラグ
+
+    // ホストのマスター状態（クライアントにはマスクして配信）
+    let masterState = {
+      phase: 'LOBBY',             // LOBBY | COUNTDOWN | PLAYING | ROUND_RESULT | GAME_OVER
+      roundNum: 1,
+      players: [],                // { id, name, seatIndex, role: 'PLAYER'|'SPECTATOR', alive: true, hand: [], handCount: 0, finishedOrder: null }
+      trayPile: [],               // トレイに積まれたカード履歴（最新最大12枚保持）
+      currentSeq: [],             // 現在作りかけの料理の文字列配列（例: ['チャー', 'シュー']）
+      lastEvent: null,            // { eventId, type: 'PLAY'|'COMPLETE'|'CANCEL'|'START', playerId, playerName, seatIndex, cardText, dishName }
+      roundSummary: null,         // { title, eliminatedNames, survivingNames, isGameOver, winnerName }
+      lastSeqNum: 0
+    };
+
+    // クライアントが受信して描画に使う状態
+    let clientViewState = null;
+
+    function generateShortId() {
+      return 'p-' + Math.random().toString(36).substring(2, 9);
+    }
+
+    // ホストから全クライアントへ秘匿情報をマスクして同期送信
+    function broadcastState() {
+      if (!isHost) return;
+      masterState.lastSeqNum++;
+
+      masterState.players.forEach(targetPlayer => {
+        const maskedState = buildMaskedStateFor(targetPlayer.id);
+        if (targetPlayer.id === myPeerId) {
+          applyReceivedState(maskedState);
+        } else {
+          const conn = clientConns[targetPlayer.id];
+          if (conn && conn.open) {
+            conn.send({ type: 'SYNC_STATE', state: maskedState });
+          }
+        }
+      });
+    }
+
+    // 受信者ごとに他人の手札を厳格にマスクする
+    function buildMaskedStateFor(viewerId) {
+      return {
+        phase: masterState.phase,
+        roundNum: masterState.roundNum,
+        players: masterState.players.map(p => ({
+          id: p.id,
+          name: p.name,
+          seatIndex: p.seatIndex,
+          role: p.role,
+          alive: p.alive,
+          handCount: p.hand.length,
+          // 本人以外の手札は必ず空配列にマスク
+          hand: p.id === viewerId ? p.hand : [],
+          finishedOrder: p.finishedOrder
+        })),
+        trayPile: masterState.trayPile.slice(-8),
+        currentSeq: [...masterState.currentSeq],
+        lastEvent: masterState.lastEvent ? { ...masterState.lastEvent } : null,
+        roundSummary: masterState.roundSummary ? { ...masterState.roundSummary } : null,
+        lastSeqNum: masterState.lastSeqNum
+      };
+    }
+
+    function applyReceivedState(state) {
+      clientViewState = state;
+      if (state.lastEvent && state.lastEvent.eventId > lastEventProcessedId) {
+        lastEventProcessedId = state.lastEvent.eventId;
+        triggerEventVisualAndAudio(state.lastEvent);
+      }
+      renderAll();
+    }
+
+    // 部屋作成（ホスト）
+    function createRoom() {
+      const nameInput = normalizeText(document.getElementById('input-nickname').value);
+      const passInput = normalizeText(document.getElementById('input-roompass').value);
+
+      if (!nameInput) {
+        alert('ニックネームを入力してください。');
+        return;
+      }
+      if (!passInput || passInput.length < 1) {
+        alert('合言葉を1文字以上入力してください。');
+        return;
+      }
+
+      initAudio();
+      playSound('tap');
+      myName = nameInput.slice(0, 12);
+      roomPass = passInput;
+      isHost = true;
+
+      const hostPeerId = ROOM_PREFIX + encodeURIComponent(roomPass);
+      setConnectingUI(true, '厨房を開店準備中...');
+
+      peer = new Peer(hostPeerId, { debug: 1 });
+
+      peer.on('open', id => {
+        myPeerId = id;
+        masterState.phase = 'LOBBY';
+        masterState.players = [{
+          id: myPeerId,
+          name: myName,
+          seatIndex: 0,
+          role: 'PLAYER',
+          alive: true,
+          hand: [],
+          finishedOrder: null
+        }];
+        updateHeaderRoomBadge();
+        broadcastState();
+      });
+
+      peer.on('connection', conn => {
+        conn.on('data', data => handleHostReceiveData(conn, data));
+        conn.on('close', () => {
+          delete clientConns[conn.peer];
+          if (masterState.phase === 'LOBBY') {
+            masterState.players = masterState.players.filter(p => p.id !== conn.peer);
+            broadcastState();
+          }
+        });
+      });
+
+      peer.on('error', err => {
+        setConnectingUI(false);
+        if (err.type === 'unavailable-id') {
+          alert(`合言葉「${roomPass}」の部屋はすでに存在します。「部屋に入る」から入室するか、別の合言葉にしてください。`);
+        } else {
+          alert('通信エラーが発生しました: ' + err.type);
+        }
+      });
+    }
+
+    // 部屋入室（ゲスト）
+    function joinRoom() {
+      const nameInput = normalizeText(document.getElementById('input-nickname').value);
+      const passInput = normalizeText(document.getElementById('input-roompass').value);
+
+      if (!nameInput) {
+        alert('ニックネームを入力してください。');
+        return;
+      }
+      if (!passInput || passInput.length < 1) {
+        alert('合言葉を1文字以上入力してください。');
+        return;
+      }
+
+      initAudio();
+      playSound('tap');
+      myName = nameInput.slice(0, 12);
+      roomPass = passInput;
+      isHost = false;
+
+      const targetHostId = ROOM_PREFIX + encodeURIComponent(roomPass);
+      setConnectingUI(true, `合言葉「${roomPass}」の厨房へ入店中...`);
+
+      peer = new Peer(generateShortId(), { debug: 1 });
+
+      peer.on('open', id => {
+        myPeerId = id;
+        hostConn = peer.connect(targetHostId, { reliable: true });
+
+        hostConn.on('open', () => {
+          hostConn.send({ type: 'JOIN_REQUEST', playerId: myPeerId, name: myName });
+          updateHeaderRoomBadge();
+        });
+
+        hostConn.on('data', data => {
+          if (data.type === 'SYNC_STATE') {
+            applyReceivedState(data.state);
+          } else if (data.type === 'PLAY_REJECTED') {
+            triggerPenaltyLock(data.reason);
+          } else if (data.type === 'JOIN_DENIED') {
+            alert(data.reason || '入室できませんでした。');
+            location.reload();
+          }
+        });
+
+        hostConn.on('close', () => {
+          alert('ホストとの接続が切れました。');
+          location.reload();
+        });
+      });
+
+      peer.on('error', err => {
+        setConnectingUI(false);
+        alert('部屋が見つからないか接続に失敗しました。合言葉を確認してください。');
+      });
+    }
+
+    // ホスト側のメッセージ処理
+    function handleHostReceiveData(conn, data) {
+      if (!isHost) return;
+
+      if (data.type === 'JOIN_REQUEST') {
+        if (masterState.phase !== 'LOBBY') {
+          conn.send({ type: 'JOIN_DENIED', reason: '現在試合が進行中のため入室できません。' });
+          return;
+        }
+        clientConns[data.playerId] = conn;
+        const usedSeats = new Set(masterState.players.map(p => p.seatIndex));
+        let nextSeat = 0;
+        while (usedSeats.has(nextSeat)) nextSeat++;
+
+        const activeCount = masterState.players.filter(p => p.role === 'PLAYER').length;
+        masterState.players.push({
+          id: data.playerId,
+          name: normalizeText(data.name).slice(0, 12) || '店員',
+          seatIndex: nextSeat % 6,
+          role: activeCount < 6 ? 'PLAYER' : 'SPECTATOR',
+          alive: true,
+          hand: [],
+          finishedOrder: null
+        });
+        broadcastState();
+      } else if (data.type === 'CHANGE_ROLE_SEAT') {
+        if (masterState.phase !== 'LOBBY') return;
+        const p = masterState.players.find(pl => pl.id === data.playerId);
+        if (!p) return;
+        if (data.role) {
+          if (data.role === 'PLAYER') {
+            const count = masterState.players.filter(pl => pl.role === 'PLAYER' && pl.id !== p.id).length;
+            if (count >= 6) return;
+          }
+          p.role = data.role;
+        }
+        if (typeof data.seatIndex === 'number') {
+          p.seatIndex = data.seatIndex;
+        }
+        broadcastState();
+      } else if (data.type === 'PLAY_CARD') {
+        processHostPlayCard(data.playerId, data.cardId);
+      }
+    }
+
+    // =========================================================================
+    // 5. ホスト権威型ゲーム進行エンジン
+    // =========================================================================
+    function sendActionToHost(payload) {
+      if (isHost) {
+        if (payload.type === 'CHANGE_ROLE_SEAT') {
+          handleHostReceiveData(null, payload);
+        } else if (payload.type === 'PLAY_CARD') {
+          processHostPlayCard(myPeerId, payload.cardId);
+        }
+      } else if (hostConn && hostConn.open) {
+        hostConn.send(payload);
+      }
+    }
+
+    // ロビー：自動席順・役割振り分け（ホスト専用）
+    function hostAutoAssignSeats() {
+      if (!isHost || masterState.phase !== 'LOBBY') return;
+      playSound('tap');
+      const shuffled = [...masterState.players].sort(() => Math.random() - 0.5);
+      shuffled.forEach((p, idx) => {
+        p.seatIndex = idx % 6;
+        p.role = idx < 6 ? 'PLAYER' : 'SPECTATOR';
+      });
+      masterState.players = shuffled;
+      broadcastState();
+    }
+
+    // ゲーム開始・次ラウンド開始（ホスト専用）
+    function hostStartRound(isNewTournament = false) {
+      if (!isHost) return;
+      if (isNewTournament) {
+        masterState.roundNum = 1;
+        masterState.players.forEach(p => {
+          p.alive = (p.role === 'PLAYER');
+          p.finishedOrder = null;
+          p.hand = [];
+        });
+      }
+
+      const contenders = masterState.players.filter(p => p.role === 'PLAYER' && p.alive);
+      if (contenders.length < 2) {
+        alert('対戦するには2人以上の「プレイ参加」プレイヤーが必要です。');
+        return;
+      }
+
+      // 全60枚をシャッフルして均等配布
+      const deck = MASTER_CARD_DECK.map(c => ({ ...c })).sort(() => Math.random() - 0.5);
+      const perPlayer = Math.floor(deck.length / contenders.length);
+
+      masterState.players.forEach(p => {
+        p.hand = [];
+        p.finishedOrder = null;
+      });
+
+      contenders.forEach((p, idx) => {
+        p.hand = deck.slice(idx * perPlayer, (idx + 1) * perPlayer);
+      });
+
+      masterState.trayPile = [];
+      masterState.currentSeq = [];
+      masterState.roundSummary = null;
+      masterState.phase = 'COUNTDOWN';
+      masterState.lastEvent = {
+        eventId: ++lastEventProcessedId,
+        type: 'COUNTDOWN',
+        playerId: myPeerId,
+        playerName: '全員',
+        seatIndex: 0,
+        cardText: 'ちゅうもーん！',
+        dishName: null
+      };
+      broadcastState();
+
+      // 1.1秒後に一斉オープンで試合開始！
+      setTimeout(() => {
+        if (masterState.phase !== 'COUNTDOWN') return;
+        masterState.phase = 'PLAYING';
+        masterState.lastEvent = {
+          eventId: ++lastEventProcessedId,
+          type: 'START',
+          playerId: myPeerId,
+          playerName: '厨房',
+          seatIndex: 0,
+          cardText: '開店！',
+          dishName: null
+        };
+        broadcastState();
+        checkRoundEndCondition();
+      }, 1100);
+    }
+
+    // ホスト側：カード出し処理（厳格な競合解決＆バリデーション）
+    function processHostPlayCard(playerId, cardId) {
+      if (!isHost || masterState.phase !== 'PLAYING') return;
+
+      const player = masterState.players.find(p => p.id === playerId);
+      if (!player || player.role !== 'PLAYER' || !player.alive || player.finishedOrder !== null) return;
+
+      const cardIdx = player.hand.findIndex(c => c.id === cardId);
+      if (cardIdx === -1) return; // すでに消費済み（二重送信防止）
+
+      const card = player.hand[cardIdx];
+      const evalRes = evaluateMove(masterState.currentSeq, card.text);
+
+      if (!evalRes.valid) {
+        // 誤出し通知（クライアント本人にペナルティ硬直を送る）
+        if (playerId === myPeerId) {
+          triggerPenaltyLock(evalRes.reason);
+        } else if (clientConns[playerId] && clientConns[playerId].open) {
+          clientConns[playerId].send({ type: 'PLAY_REJECTED', reason: evalRes.reason });
+        }
+        return;
+      }
+
+      // 合法手：手札から削除し、トレイへ追加
+      player.hand.splice(cardIdx, 1);
+      masterState.trayPile.push({
+        cardId: card.id,
+        text: card.text,
+        cat: card.cat,
+        playerName: player.name,
+        seatIndex: player.seatIndex,
+        isCompleteStep: evalRes.action === 'COMPLETE',
+        isCancelStep: evalRes.action === 'CANCEL'
+      });
+      masterState.currentSeq = evalRes.nextSeq;
+
+      // あがり判定
+      if (player.hand.length === 0) {
+        const finishedSoFar = masterState.players.filter(p => p.finishedOrder !== null).length;
+        player.finishedOrder = finishedSoFar + 1;
+      }
+
+      masterState.lastEvent = {
+        eventId: ++lastEventProcessedId,
+        type: evalRes.action, // 'CONTINUE' | 'COMPLETE' | 'CANCEL'
+        playerId: player.id,
+        playerName: player.name,
+        seatIndex: player.seatIndex,
+        cardText: card.text,
+        dishName: evalRes.completedDish,
+        isAgari: player.hand.length === 0
+      };
+
+      broadcastState();
+      checkRoundEndCondition();
+    }
+
+    // 試合終了条件の自動判定（最後の1人残し、または全員手詰まり）
+    function checkRoundEndCondition() {
+      if (!isHost || masterState.phase !== 'PLAYING') return;
+
+      const activeUnfinished = masterState.players.filter(
+        p => p.role === 'PLAYER' && p.alive && p.finishedOrder === null
+      );
+
+      // パターンA：未あがりが1人以下になった
+      if (activeUnfinished.length <= 1) {
+        concludeCurrentRound('ONE_LEFT');
+        return;
+      }
+
+      // パターンB：残っている全員が手詰まり（1枚も合法手がない）
+      const anyoneCanPlay = activeUnfinished.some(p => hasAnyValidMove(masterState.currentSeq, p.hand));
+      if (!anyoneCanPlay) {
+        concludeCurrentRound('DEADLOCK');
+      }
+    }
+
+    function concludeCurrentRound(reasonType) {
+      const contenders = masterState.players.filter(p => p.role === 'PLAYER' && p.alive);
+      const finishedPlayers = contenders.filter(p => p.finishedOrder !== null);
+      const unfinishedPlayers = contenders.filter(p => p.finishedOrder === null);
+
+      let eliminatedNames = [];
+      let survivingNames = [];
+      let isGameOver = false;
+      let winnerName = '';
+
+      if (finishedPlayers.length === 0) {
+        // 誰もあがれず全員手詰まりになった特殊ケース：手札最少者が勝ち残り
+        const minCards = Math.min(...unfinishedPlayers.map(p => p.hand.length));
+        const bestPlayers = unfinishedPlayers.filter(p => p.hand.length === minCards);
+        unfinishedPlayers.forEach(p => {
+          if (bestPlayers.some(bp => bp.id === p.id)) {
+            survivingNames.push(`${p.name}（残${p.hand.length}枚）`);
+          } else {
+            p.alive = false;
+            eliminatedNames.push(`${p.name}（残${p.hand.length}枚）`);
+          }
+        });
+      } else {
+        // 通常ケース：あがった人が生き残り、未あがり（最後の1人 or 手詰まり残り全員）が脱落
+        finishedPlayers.forEach(p => survivingNames.push(p.name));
+        unfinishedPlayers.forEach(p => {
+          p.alive = false;
+          eliminatedNames.push(`${p.name}（残${p.hand.length}枚）`);
+        });
+      }
+
+      const remainingAlive = masterState.players.filter(p => p.role === 'PLAYER' && p.alive);
+      if (remainingAlive.length <= 1) {
+        isGameOver = true;
+        winnerName = remainingAlive.length === 1 ? remainingAlive[0].name : (survivingNames[0] || '優勝者');
+        masterState.phase = 'GAME_OVER';
+      } else {
+        masterState.phase = 'ROUND_RESULT';
+      }
+
+      masterState.roundSummary = {
+        roundNum: masterState.roundNum,
+        reasonText: reasonType === 'DEADLOCK' ? '全員手詰まりでオーダーストップ！' : '勝ち抜け決定！',
+        eliminatedNames,
+        survivingNames,
+        isGameOver,
+        winnerName
+      };
+
+      if (!isGameOver) {
+        masterState.roundNum++;
+      }
+
+      masterState.lastEvent = {
+        eventId: ++lastEventProcessedId,
+        type: isGameOver ? 'GAME_WIN' : 'ROUND_END',
+        playerId: myPeerId,
+        playerName: winnerName || '結果発表',
+        seatIndex: 0,
+        cardText: isGameOver ? '優勝決定！' : '試合終了！',
+        dishName: null
+      };
+
+      broadcastState();
+    }
+
+    function hostReturnToLobby() {
+      if (!isHost) return;
+      playSound('tap');
+      masterState.phase = 'LOBBY';
+      masterState.roundNum = 1;
+      masterState.trayPile = [];
+      masterState.currentSeq = [];
+      masterState.roundSummary = null;
+      masterState.players.forEach(p => {
+        p.alive = (p.role === 'PLAYER');
+        p.hand = [];
+        p.finishedOrder = null;
+      });
+      broadcastState();
+    }
+
+    // =========================================================================
+    // 6. 漫画の吹き出し演出・ペナルティ・UIインタラクション
+    // =========================================================================
+    function triggerEventVisualAndAudio(ev) {
+      if (!ev) return;
+
+      if (ev.type === 'COUNTDOWN') {
+        playSound('start');
+        spawnComicBubble('ちゅうもーん！', '全員', '#dc2626', true);
+      } else if (ev.type === 'CONTINUE') {
+        playSound('slam');
+        const col = SEAT_COLORS[ev.seatIndex % SEAT_COLORS.length].bubble;
+        spawnComicBubble(`${ev.cardText}！`, ev.playerName, col, false, ev.isAgari);
+      } else if (ev.type === 'COMPLETE') {
+        playSound('complete');
+        const col = SEAT_COLORS[ev.seatIndex % SEAT_COLORS.length].bubble;
+        spawnComicBubble(`${ev.cardText}！`, ev.playerName, col, false, ev.isAgari, ev.dishName);
+      } else if (ev.type === 'CANCEL') {
+        playSound('cancel');
+        spawnComicBubble('とりけし！', ev.playerName, '#6d28d9', false, ev.isAgari);
+      } else if (ev.type === 'GAME_WIN') {
+        playSound('win');
+        launchConfetti();
+      }
+    }
+
+    function spawnComicBubble(shoutText, speakerName, accentColor, isCenterHuge = false, isAgari = false, dishName = null) {
+      const container = document.getElementById('shout-overlay');
+      if (!container) return;
+
+      const el = document.createElement('div');
+      // ランダムに少し位置を散らして連続出しでも重なりにくくする
+      const offsetX = isCenterHuge ? 50 : (42 + Math.random() * 16);
+      const offsetY = isCenterHuge ? 42 : (32 + Math.random() * 14);
+
+      el.className = 'comic-bubble-anim fixed flex flex-col items-center justify-center';
+      el.style.left = `${offsetX}%`;
+      el.style.top = `${offsetY}%`;
+
+      el.innerHTML = `
+        <div class="relative flex items-center justify-center">
+          <svg viewBox="0 0 260 150" class="w-56 sm:w-72 h-36 sm:h-44 comic-burst">
+            <polygon points="130,6 154,28 192,12 196,42 242,38 222,70 254,92 218,108 232,138 188,128 174,148 136,130 104,148 90,126 42,138 56,106 16,92 48,68 24,36 72,42 78,12 112,28"
+              fill="#ffffff" stroke="#111827" stroke-width="6" stroke-linejoin="round" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+            <span class="text-[11px] sm:text-xs font-black px-2 py-0.5 rounded-full text-white mb-0.5 shadow" style="background:${accentColor}">
+              ${escapeHtml(speakerName)}
+            </span>
+            <span class="font-title text-2xl sm:text-4xl text-gray-900 tracking-tight leading-none drop-shadow">
+              ${escapeHtml(shoutText)}
+            </span>
+            ${isAgari ? '<span class="mt-1 bg-amber-400 text-red-950 font-black text-xs px-2 py-0.5 rounded border border-red-900">あがり！！</span>' : ''}
+          </div>
+        </div>
+        ${dishName ? `
+          <div class="dish-complete-anim -mt-3 bg-gradient-to-r from-red-700 via-amber-500 to-red-700 text-white font-title text-base sm:text-xl px-4 py-1 rounded-full border-2 border-white shadow-xl">
+            ★ ${escapeHtml(dishName)} 完成！ ★
+          </div>
+        ` : ''}
+      `;
+
+      container.appendChild(el);
+      setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 820);
+    }
+
+    function triggerPenaltyLock(reason) {
+      playSound('error');
+      penaltyUntil = Date.now() + 1100;
+      const root = document.getElementById('app-root');
+      root.classList.remove('shake-anim');
+      void root.offsetWidth;
+      root.classList.add('shake-anim');
+
+      spawnComicBubble('お手つき！', reason || 'つながらない！', '#1f2937', true);
+      renderAll();
+
+      setTimeout(() => {
+        renderAll();
+      }, 1150);
+    }
+
+    function handlePlayCardClick(cardId) {
+      if (isSubmitting) return;
+      if (Date.now() < penaltyUntil) return;
+      if (!clientViewState || clientViewState.phase !== 'PLAYING') return;
+
+      const me = clientViewState.players.find(p => p.id === myPeerId);
+      if (!me || !me.alive || me.finishedOrder !== null) return;
+
+      const card = me.hand.find(c => c.id === cardId);
+      if (!card) return;
+
+      // クライアント側でも即時チェックしてテンポを最大化（誤出し時は即座に弾く）
+      const localCheck = evaluateMove(clientViewState.currentSeq, card.text);
+      if (!localCheck.valid) {
+        triggerPenaltyLock(localCheck.reason);
+        return;
+      }
+
+      isSubmitting = true;
+      setTimeout(() => { isSubmitting = false; }, 90); // 連続タップは90ms間隔で高速許可しつつ二重発火防止
+
+      sendActionToHost({
+        type: 'PLAY_CARD',
+        playerId: myPeerId,
+        cardId: cardId
+      });
+    }
+
+    function launchConfetti() {
+      if (typeof confetti !== 'function') return;
+      confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 }, colors: ['#dc2626', '#f59e0b', '#ffffff', '#10b981'] });
+      setTimeout(() => {
+        confetti({ particleCount: 70, spread: 100, origin: { y: 0.5 }, colors: ['#fbbf24', '#ef4444', '#ffffff'] });
+      }, 450);
+    }
+
+    // =========================================================================
+    // 7. 宣言的レンダリング（renderAll）
+    // =========================================================================
+    function renderAll() {
+      const root = document.getElementById('app-root');
+      if (!clientViewState) {
+        renderEntryScreen(root);
+        return;
+      }
+
+      switch (clientViewState.phase) {
+        case 'LOBBY':
+          renderLobbyScreen(root);
+          break;
+        case 'COUNTDOWN':
+        case 'PLAYING':
+          renderPlayingScreen(root);
+          break;
+        case 'ROUND_RESULT':
+          renderRoundResultScreen(root);
+          break;
+        case 'GAME_OVER':
+          renderGameOverScreen(root);
+          break;
+      }
+    }
+
+    // 画面1：入室・部屋作成画面
+    function renderEntryScreen(root) {
+      root.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center py-4">
+          <div class="bg-amber-50 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl relative overflow-hidden">
+            <div class="text-center mb-6">
+              <span class="inline-block bg-red-700 text-amber-300 text-xs font-black px-3 py-1 rounded-full mb-2 tracking-wider">リアルタイム中華スピードバトル</span>
+              <h2 class="font-title text-4xl sm:text-5xl text-red-700 drop-shadow-sm">音速飯店</h2>
+              <p class="text-xs sm:text-sm font-bold text-amber-900 mt-2">声と指先で中華料理を叫んでつなげ！</p>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-black text-red-900 mb-1">あなたのニックネーム</label>
+                <input id="input-nickname" type="text" maxlength="12" placeholder="例：てんちょう" value="${escapeHtml(myName)}"
+                  class="w-full px-4 py-3 rounded-xl border-2 border-red-300 focus:border-red-600 focus:outline-none font-bold text-base bg-white" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-black text-red-900 mb-1">部屋の合言葉（1文字以上OK）</label>
+                <input id="input-roompass" type="text" maxlength="20" placeholder="例：1 や ラーメン など" value="${escapeHtml(roomPass)}"
+                  class="w-full px-4 py-3 rounded-xl border-2 border-red-300 focus:border-red-600 focus:outline-none font-bold text-base bg-white" />
+              </div>
+
+              <div id="connect-status" class="hidden text-center text-sm font-black text-red-700 py-2 bg-amber-100 rounded-xl animate-pulse"></div>
+
+              <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="createRoom()" class="bg-red-600 hover:bg-red-500 text-white font-black py-3.5 px-4 rounded-xl shadow-lg border-b-4 border-red-900 active:translate-y-0.5 transition flex flex-col items-center">
+                  <span class="text-base"><i class="fa-solid fa-store mr-1"></i>部屋を作る</span>
+                  <span class="text-[10px] text-amber-200">ホストとして開店</span>
+                </button>
+                <button onclick="joinRoom()" class="bg-amber-500 hover:bg-amber-400 text-red-950 font-black py-3.5 px-4 rounded-xl shadow-lg border-b-4 border-amber-700 active:translate-y-0.5 transition flex flex-col items-center">
+                  <span class="text-base"><i class="fa-solid fa-door-open mr-1"></i>部屋に入る</span>
+                  <span class="text-[10px] text-red-900">合言葉で参加</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 画面2：ロビー（席順・役割選択）
+    function renderLobbyScreen(root) {
+      const players = clientViewState.players;
+      const activePlayers = players.filter(p => p.role === 'PLAYER');
+      const me = players.find(p => p.id === myPeerId);
+
+      root.innerHTML = `
+        <div class="flex-1 flex flex-col gap-4 py-2">
+          <div class="bg-amber-50 border-4 border-amber-400 rounded-2xl p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-amber-200 pb-3 mb-3">
+              <div>
+                <h2 class="font-title text-xl text-red-800">厨房ロビー（待機中）</h2>
+                <p class="text-xs font-bold text-gray-600">参加人数：${activePlayers.length} / 6人（2〜6人で対戦可能）</p>
+              </div>
+              ${isHost ? `
+                <button onclick="hostAutoAssignSeats()" class="bg-amber-500 hover:bg-amber-400 text-red-950 font-black text-xs sm:text-sm px-3 py-2 rounded-xl shadow border-b-2 border-amber-700 active:translate-y-0.5">
+                  <i class="fa-solid fa-shuffle mr-1"></i>席順を自動振り分け
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- 自分の役割・席色切り替え -->
+            ${me ? `
+              <div class="bg-red-100/80 border border-red-300 rounded-xl p-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-black text-red-900">あなたの参加設定：</div>
+                <div class="flex items-center gap-2">
+                  <button onclick="sendActionToHost({ type: 'CHANGE_ROLE_SEAT', playerId: '${myPeerId}', role: 'PLAYER' })"
+                    class="px-3 py-1.5 rounded-lg text-xs font-black transition ${me.role === 'PLAYER' ? 'bg-red-600 text-white shadow' : 'bg-white text-gray-700 border'}">
+                    プレイ参加
+                  </button>
+                  <button onclick="sendActionToHost({ type: 'CHANGE_ROLE_SEAT', playerId: '${myPeerId}', role: 'SPECTATOR' })"
+                    class="px-3 py-1.5 rounded-lg text-xs font-black transition ${me.role === 'SPECTATOR' ? 'bg-gray-700 text-white shadow' : 'bg-white text-gray-700 border'}">
+                    観戦する
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- 参加者リスト -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${players.map((p, idx) => {
+                const col = SEAT_COLORS[p.seatIndex % SEAT_COLORS.length];
+                const isMe = p.id === myPeerId;
+                return `
+                  <div class="flex items-center justify-between bg-white border-2 ${isMe ? 'border-red-500' : 'border-amber-200'} rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-9 h-9 rounded-full ${col.bg} ${col.text} font-black text-xs flex items-center justify-center shadow">
+                        ${idx + 1}番
+                      </span>
+                      <div>
+                        <div class="font-black text-sm text-gray-900 flex items-center gap-1">
+                          ${escapeHtml(p.name)}
+                          ${isMe ? '<span class="text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded">あなた</span>' : ''}
+                        </div>
+                        <div class="text-[11px] font-bold ${p.role === 'PLAYER' ? 'text-emerald-700' : 'text-gray-500'}">
+                          ${p.role === 'PLAYER' ? '● 店員（プレイ参加）' : '○ 観戦モード'}
+                        </div>
+                      </div>
+                    </div>
+                    ${isMe ? `
+                      <button onclick="sendActionToHost({ type: 'CHANGE_ROLE_SEAT', playerId: '${myPeerId}', seatIndex: ${(p.seatIndex + 1) % 6} })"
+                        class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-1 rounded-lg border border-amber-300">
+                        色変更
+                      </button>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 開始ボタンエリア -->
+          <div class="mt-auto">
+            ${isHost ? `
+              <button onclick="hostStartRound(true)" ${activePlayers.length < 2 ? 'disabled' : ''}
+                class="w-full py-4 rounded-2xl font-title text-xl sm:text-2xl shadow-xl border-b-4 transition
+                ${activePlayers.length >= 2
+                  ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:brightness-105 text-red-950 border-amber-600 active:translate-y-0.5'
+                  : 'bg-gray-400 text-gray-200 border-gray-600 cursor-not-allowed'}">
+                <i class="fa-solid fa-bell-concierge mr-2"></i>
+                ${activePlayers.length >= 2 ? 'ちゅうもーん！（ゲーム開始）' : 'あと1人参加すると開始できます'}
+              </button>
+            ` : `
+              <div class="bg-red-950/90 text-amber-200 text-center py-4 px-4 rounded-2xl border-2 border-amber-400/50 font-bold text-sm">
+                <i class="fa-solid fa-hourglass-half mr-1 animate-spin"></i> ホストが「ちゅうもーん！」を押すのを待っています...
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // 画面3：メイン対戦画面（中華トレイ＋リアルタイム手札）
+    function renderPlayingScreen(root) {
+      const players = clientViewState.players.filter(p => p.role === 'PLAYER');
+      const me = clientViewState.players.find(p => p.id === myPeerId);
+      const isCountdown = clientViewState.phase === 'COUNTDOWN';
+      const isPenalty = Date.now() < penaltyUntil;
+
+      // 現在の作りかけ料理の進捗表示
+      const currentSeq = clientViewState.currentSeq || [];
+      const matchingHints = currentSeq.length > 0
+        ? OFFICIAL_RECIPES.filter(r => currentSeq.every((v, i) => v === r.seq[i])).map(r => r.name)
+        : [];
+
+      root.innerHTML = `
+        <div class="flex-1 flex flex-col justify-between gap-2 sm:gap-3">
+          <!-- 上部：全プレイヤーの残り手札状況バー -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
+            ${players.map(p => {
+              const col = SEAT_COLORS[p.seatIndex % SEAT_COLORS.length];
+              const isMe = p.id === myPeerId;
+              const isFinished = p.finishedOrder !== null;
+              const isDead = !p.alive;
+              return `
+                <div class="rounded-xl px-2.5 py-1.5 border-2 flex items-center justify-between shadow-sm
+                  ${isDead ? 'bg-gray-800/80 border-gray-600 opacity-60 text-gray-300' :
+                    isFinished ? 'bg-amber-300 border-amber-500 text-red-950' :
+                    isMe ? 'bg-white border-amber-400 text-gray-900' : 'bg-red-950/85 border-red-700 text-amber-50'}">
+                  <div class="truncate pr-1">
+                    <div class="text-[11px] font-black truncate flex items-center gap-1">
+                      <span class="w-2.5 h-2.5 rounded-full inline-block ${col.bg}"></span>
+                      ${escapeHtml(p.name)}
+                    </div>
+                    <div class="text-[10px] font-bold opacity-85">
+                      ${isDead ? '脱落' : isFinished ? `${p.finishedOrder}位あがり！` : '勝負中'}
+                    </div>
+                  </div>
+                  <div class="font-title text-base sm:text-lg px-2 py-0.5 rounded-lg ${isFinished ? 'bg-red-700 text-white' : 'bg-black/20'}">
+                    ${isFinished ? '済' : `${p.handCount}枚`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- 中央：中華トレイ（ラーメン皿）エリア -->
+          <div class="flex-1 flex flex-col items-center justify-center my-1">
+            <!-- 現在の作りかけオーダーガイド -->
+            <div class="mb-2 min-h-[34px] flex flex-wrap items-center justify-center gap-1.5">
+              ${currentSeq.length === 0 ? `
+                <span class="bg-amber-400 text-red-950 font-black text-xs sm:text-sm px-3.5 py-1 rounded-full shadow border border-red-800">
+                  <i class="fa-solid fa-fire mr-1"></i>新しい料理の「1文字目」を出せ！
+                </span>
+              ` : `
+                <div class="bg-white/95 border-2 border-red-600 px-3 py-1 rounded-full shadow flex items-center gap-1.5">
+                  <span class="text-xs font-black text-red-700">調理中:</span>
+                  ${currentSeq.map(w => `<span class="bg-red-600 text-white font-title text-xs sm:text-sm px-2 py-0.5 rounded">${escapeHtml(w)}</span>`).join('<span class="text-red-500 font-black">→</span>')}
+                  <span class="text-[11px] font-bold text-gray-600 ml-1">(${matchingHints.join(' / ')})</span>
+                </div>
+              `}
+            </div>
+
+            <!-- 中華トレイ本体 -->
+            <div class="ramen-tray w-56 h-56 sm:w-64 sm:h-64 rounded-full flex items-center justify-center p-4">
+              ${isCountdown ? `
+                <div class="text-center animate-bounce">
+                  <div class="font-title text-3xl sm:text-4xl text-red-700">ちゅうもーん！</div>
+                  <div class="text-xs font-black text-amber-800 mt-1">まもなく一斉オープン！</div>
+                </div>
+              ` : clientViewState.trayPile.length === 0 ? `
+                <div class="text-center opacity-50">
+                  <i class="fa-solid fa-bowl-food text-4xl text-red-700 mb-1"></i>
+                  <div class="font-title text-sm text-red-900">第${clientViewState.roundNum}試合</div>
+                  <div class="text-[11px] font-bold text-red-800">最初の1枚を出そう！</div>
+                </div>
+              ` : renderTrayTopCards(clientViewState.trayPile, currentSeq)}
+            </div>
+          </div>
+
+          <!-- 下部：自分の手札エリア -->
+          <div class="bg-red-950/90 border-t-4 border-amber-400 rounded-2xl p-3 shadow-2xl">
+            ${renderMyHandArea(me, isCountdown, isPenalty, currentSeq)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTrayTopCards(trayPile, currentSeq) {
+      const topCard = trayPile[trayPile.length - 1];
+      const prevCard = trayPile.length >= 2 ? trayPile[trayPile.length - 2] : null;
+      const borderColor = getCardBorderClass(topCard.cat);
+
+      return `
+        <div class="relative w-full h-full flex items-center justify-center">
+          ${prevCard ? `
+            <div class="round-card w-28 h-28 sm:w-32 sm:h-32 border-4 border-gray-300 opacity-45 absolute -translate-x-4 -translate-y-2 -rotate-12">
+              <span class="font-title text-xl text-gray-500">${escapeHtml(prevCard.text)}</span>
+            </div>
+          ` : ''}
+          <div class="round-card w-36 h-36 sm:w-40 sm:h-40 border-8 ${borderColor} z-10 transform rotate-2">
+            <span class="text-[10px] font-black text-gray-500 mb-0.5">${escapeHtml(topCard.playerName)}</span>
+            <span class="font-title ${topCard.text.length >= 4 ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'} text-gray-900">
+              ${escapeHtml(topCard.text)}
+            </span>
+            ${topCard.isCompleteStep ? `
+              <span class="mt-1 bg-amber-400 text-red-950 text-[10px] font-black px-2 py-0.5 rounded-full">完成！次1文字目</span>
+            ` : topCard.isCancelStep ? `
+              <span class="mt-1 bg-purple-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">リセット！</span>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMyHandArea(me, isCountdown, isPenalty, currentSeq) {
+      if (!me || me.role === 'SPECTATOR') {
+        return `<div class="text-center text-amber-200 font-bold py-4 text-sm">観戦モードで厨房を見守っています</div>`;
+      }
+      if (!me.alive) {
+        return `<div class="text-center text-gray-300 font-bold py-4 text-sm">この試合は脱落しました。次の試合まで観戦中です！</div>`;
+      }
+      if (me.finishedOrder !== null) {
+        return `
+          <div class="text-center py-3">
+            <span class="inline-block bg-amber-400 text-red-950 font-title text-xl px-5 py-1.5 rounded-full shadow">
+              <i class="fa-solid fa-crown mr-1"></i>${me.finishedOrder}位あがり！（勝ち抜け確定）
+            </span>
+            <p class="text-xs text-amber-200 font-bold mt-1">他の店員の決着を待っています...</p>
+          </div>
+        `;
+      }
+      if (isCountdown) {
+        return `
+          <div class="text-center py-5 text-amber-300 font-title text-xl animate-pulse">
+            手札オープン待機中...！
+          </div>
+        `;
+      }
+
+      // 手札を文字順・種類順に並べて探しやすいように表示
+      const sortedHand = [...me.hand].sort((a, b) => a.text.localeCompare(b.text, 'ja'));
+
+      return `
+        <div>
+          <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-black text-amber-300">
+              <i class="fa-solid fa-hand-pointer mr-1"></i>あなたの手札（残り ${sortedHand.length}枚）
+            </span>
+            ${isPenalty ? `
+              <span class="text-xs font-black bg-red-600 text-white px-2.5 py-0.5 rounded-full animate-pulse">
+                お手つき硬直中！
+              </span>
+            ` : `
+              <span class="text-[11px] font-bold text-amber-100/80">出せるカードは金色に光ります</span>
+            `}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 max-h-56 overflow-y-auto py-1">
+            ${sortedHand.map(card => {
+              const canPlay = !isPenalty && evaluateMove(currentSeq, card.text).valid;
+              const borderClass = getCardBorderClass(card.cat);
+              return `
+                <button onclick="handlePlayCardClick('${card.id}')"
+                  ${isPenalty ? 'disabled' : ''}
+                  class="round-card w-16 h-16 sm:w-20 sm:h-20 border-4 ${borderClass}
+                  ${canPlay ? 'round-card-playable scale-105' : 'opacity-90'}
+                  ${isPenalty ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:scale-105'}">
+                  <span class="font-title ${card.text.length >= 4 ? 'text-xs sm:text-sm' : 'text-base sm:text-xl'} text-gray-900 leading-none">
+                    ${escapeHtml(card.text)}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // 画面4：1試合終了・勝ち抜け／脱落結果画面
+    function renderRoundResultScreen(root) {
+      const sum = clientViewState.roundSummary;
+      if (!sum) return;
+
+      root.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center py-4">
+          <div class="bg-amber-50 border-4 border-amber-400 rounded-3xl p-6 max-w-lg w-full shadow-2xl text-center space-y-4">
+            <span class="inline-block bg-red-700 text-amber-200 text-xs font-black px-3 py-1 rounded-full">
+              第${sum.roundNum}試合 結果発表
+            </span>
+            <h2 class="font-title text-3xl text-red-800">${escapeHtml(sum.reasonText)}</h2>
+
+            <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-3 text-left">
+              <div class="text-xs font-black text-emerald-800 mb-1"><i class="fa-solid fa-circle-check mr-1"></i>勝ち抜け（次の試合へ進出）</div>
+              <div class="font-bold text-sm text-emerald-950">${sum.survivingNames.map(escapeHtml).join('、') || 'なし'}</div>
+            </div>
+
+            <div class="bg-red-100 border-2 border-red-400 rounded-2xl p-3 text-left">
+              <div class="text-xs font-black text-red-800 mb-1"><i class="fa-solid fa-skull-crossbones mr-1"></i>脱落（観戦へ）</div>
+              <div class="font-bold text-sm text-red-950">${sum.eliminatedNames.map(escapeHtml).join('、') || 'なし'}</div>
+            </div>
+
+            ${isHost ? `
+              <button onclick="hostStartRound(false)"
+                class="w-full py-4 rounded-2xl font-title text-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-105 text-red-950 shadow-xl border-b-4 border-amber-600 active:translate-y-0.5">
+                <i class="fa-solid fa-fire-burner mr-1"></i>生き残りメンバーで第${clientViewState.roundNum}試合へ！
+              </button>
+            ` : `
+              <p class="text-xs font-black text-red-800 animate-pulse">ホストが次の試合を開始するのを待っています...</p>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // 画面5：最終優勝発表画面
+    function renderGameOverScreen(root) {
+      const sum = clientViewState.roundSummary || {};
+      root.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center py-4">
+          <div class="bg-gradient-to-b from-amber-50 to-amber-100 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl text-center space-y-5">
+            <div class="w-20 h-20 mx-auto rounded-full bg-amber-400 text-red-900 flex items-center justify-center text-4xl shadow-lg border-4 border-white">
+              <i class="fa-solid fa-trophy"></i>
+            </div>
+            <div>
+              <span class="text-xs font-black text-red-700 tracking-widest">音速飯店 サバイバル制覇</span>
+              <h2 class="font-title text-3xl sm:text-4xl text-red-800 mt-1">優勝：${escapeHtml(sum.winnerName || '')}</h2>
+            </div>
+
+            <div class="bg-white/90 border border-amber-300 rounded-2xl p-3 text-xs font-bold text-gray-700">
+              全${sum.roundNum || 1}試合の激闘を勝ち抜きました！
+            </div>
+
+            ${isHost ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <button onclick="hostStartRound(true)" class="py-3.5 px-4 rounded-xl font-black text-sm bg-red-600 hover:bg-red-500 text-white shadow border-b-4 border-red-900">
+                  <i class="fa-solid fa-rotate-right mr-1"></i>同じメンバーですぐ再戦
+                </button>
+                <button onclick="hostReturnToLobby()" class="py-3.5 px-4 rounded-xl font-black text-sm bg-amber-500 hover:bg-amber-400 text-red-950 shadow border-b-4 border-amber-700">
+                  <i class="fa-solid fa-users mr-1"></i>ロビーへ戻る
+                </button>
+              </div>
+            ` : `
+              <p class="text-xs font-black text-red-800">ホストの操作を待っています...</p>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. ユーティリティ・モーダル初期化
+    // =========================================================================
+    function getCardBorderClass(cat) {
+      switch (cat) {
+        case 'noodle': return 'border-amber-500';
+        case 'soup': return 'border-red-600';
+        case 'meat': return 'border-orange-600';
+        case 'dimsum': return 'border-emerald-600';
+        case 'rice': return 'border-yellow-600';
+        case 'seafood': return 'border-sky-600';
+        case 'flavor': return 'border-amber-700';
+        case 'cancel': return 'border-purple-600 bg-purple-50';
+        default: return 'border-red-600';
+      }
+    }
+
+    function setConnectingUI(isConnecting, msg = '') {
+      const el = document.getElementById('connect-status');
+      if (!el) return;
+      if (isConnecting) {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
+    function updateHeaderRoomBadge() {
+      const btn = document.getElementById('btn-copy-room');
+      const label = document.getElementById('room-pass-display');
+      const sub = document.getElementById('header-room-label');
+      if (btn && label) {
+        btn.classList.remove('hidden');
+        label.textContent = `合言葉: ${roomPass}`;
+      }
+      if (sub) {
+        sub.textContent = isHost ? `ホスト（合言葉: ${roomPass}）` : `ゲスト参加中（合言葉: ${roomPass}）`;
+      }
+    }
+
+    function copyRoomPass() {
+      if (!roomPass) return;
+      navigator.clipboard?.writeText(roomPass);
+      playSound('tap');
+      const label = document.getElementById('room-pass-display');
+      const old = label.textContent;
+      label.textContent = 'コピー完了！';
+      setTimeout(() => { label.textContent = old; }, 1200);
+    }
+
+    function toggleMenuModal(show) {
+      playSound('tap');
+      document.getElementById('menu-modal').classList.toggle('hidden', !show);
+    }
+
+    function toggleRuleModal(show) {
+      playSound('tap');
+      document.getElementById('rule-modal').classList.toggle('hidden', !show);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 初期起動時にお品書きモーダルの中身を生成して初期画面を描画
+    (function initApp() {
+      const m2 = document.getElementById('modal-menu-2');
+      const m3 = document.getElementById('modal-menu-3');
+      OFFICIAL_RECIPES.forEach(r => {
+        const html = `
+          <div class="bg-white border border-amber-300 rounded-lg px-3 py-2 flex items-center justify-between shadow-sm">
+            <span class="font-black text-gray-900">${r.name}</span>
+            <span class="text-xs font-black text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+              ${r.seq.join(' → ')}
+            </span>
+          </div>
+        `;
+        if (r.seq.length === 2) m2.innerHTML += html;
+        else m3.innerHTML += html;
+      });
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
